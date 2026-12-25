@@ -160,3 +160,14 @@ Released under the **MIT License** — see [LICENSE](LICENSE).
 **Built for tutors who teach, study, and build — all at once.** 🇧🇩
 
 </div>
+
+## Changelog
+
+### v1.4.2 (2026-12-25)
+- Security: the Settings screen is not behind the vault, yet it let anyone change or
+  remove the vault PIN without knowing the current one — defeating the Finance lock.
+  Both actions now require the current PIN.
+- Security: `allowBackup=false` + data-extraction rules so students’/guardians’ personal
+  data and financial records cannot be pulled via adb/cloud backup or device transfer.
+- Note: the pirated `Monefy … (Premium).apk` at the project root is gitignored (never
+  ships) and should be deleted from disk.
