@@ -49,10 +49,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ListTile(
                   leading: const Icon(Icons.lock_open, color: AppColors.expense),
                   title: Text(tr('Remove PIN'), style: const TextStyle(color: AppColors.expense)),
-                  onTap: () {
+                  onTap: () async {
+                    // Settings is not itself behind the vault, so removing the PIN must
+                    // require the current PIN — otherwise anyone holding the unlocked
+                    // phone could strip it and read the Finance tab.
+                    if (!await _confirmCurrentPin(context, ref)) return;
                     repo.pinHash = null;
                     ref.read(vaultProvider.notifier).unlock();
                     setState(() {});
+                    if (!context.mounted) return;
                     ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(content: Text(tr('Vault PIN removed'))));
                   },
@@ -257,7 +262,43 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   // ----------------------------------------------------------------------- PIN
 
+  /// Prompts for the current PIN and returns true only if it matches (or none is set).
+  /// Guards PIN change/removal because the Settings screen is not behind the vault.
+  Future<bool> _confirmCurrentPin(BuildContext context, WidgetRef ref) async {
+    final repo = ref.read(repoProvider);
+    if (repo.pinHash == null) return true;
+    final controller = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(tr('Enter current PIN')),
+        content: TextField(
+          controller: controller, autofocus: true, obscureText: true, obscuringCharacter: '*',
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          maxLength: 6,
+          decoration: InputDecoration(hintText: tr('Current PIN')),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Cancel'))),
+          FilledButton(
+            onPressed: () => Navigator.pop(c, repo.checkPin(controller.text.trim())),
+            child: Text(tr('Confirm')),
+          ),
+        ],
+      ),
+    );
+    if (ok != true && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(tr('Wrong PIN'))));
+    }
+    return ok == true;
+  }
+
   Future<void> _setPin(BuildContext context, WidgetRef ref) async {
+    // Changing an existing PIN requires the current one first.
+    if (!await _confirmCurrentPin(context, ref)) return;
+    if (!context.mounted) return;
     final controller = TextEditingController();
     final pin = await showDialog<String>(
       context: context,
