@@ -6,6 +6,7 @@ import '../../core/providers.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../models.dart';
+import 'multi_date_picker.dart';
 import 'routines_screen.dart';
 
 class ScheduleScreen extends ConsumerWidget {
@@ -165,6 +166,7 @@ class _ScheduleSheetState extends ConsumerState<_ScheduleSheet> {
   bool _isPersonal = false;
   bool _weekly = true; // false = book specific date(s) in advance
   final _dates = <DateTime>[];
+  final _ownTime = <DateTime, TimeOfDay>{}; // dates with their own time
   final _title = TextEditingController();
 
   @override
@@ -200,6 +202,39 @@ class _ScheduleSheetState extends ConsumerState<_ScheduleSheet> {
     }
   }
 
+  /// Start minute for a date; dates without their own time use the common one.
+  int _startOf(DateTime? d) {
+    final t = _ownTime[d] ?? _time;
+    return t.hour * 60 + t.minute;
+  }
+
+  Future<void> _chooseDates() async {
+    final picked = await pickDates(context, initial: _dates);
+    if (picked == null) return;
+    setState(() {
+      _dates..clear()..addAll(picked);
+      _ownTime.removeWhere((d, _) => !picked.contains(d));
+    });
+  }
+
+  Widget _dateRow(DateTime d) => Row(children: [
+        Expanded(child: Text('${_dayNames[d.weekday - 1].substring(0, 3)}, ${fullDate(d)}')),
+        TextButton.icon(
+          icon: const Icon(Icons.access_time, size: 16),
+          label: Text((_ownTime[d] ?? _time).format(context),
+              style: TextStyle(fontWeight: _ownTime.containsKey(d) ? FontWeight.bold : FontWeight.normal)),
+          onPressed: () async {
+            final t = await showTimePicker(context: context, initialTime: _ownTime[d] ?? _time);
+            if (t != null) setState(() => _ownTime[d] = t);
+          },
+        ),
+        IconButton(
+          tooltip: 'Remove date',
+          icon: const Icon(Icons.close, size: 18),
+          onPressed: () => setState(() { _dates.remove(d); _ownTime.remove(d); }),
+        ),
+      ]);
+
   String _fmtDur(int m) {
     final h = m ~/ 60, mm = m % 60;
     return '${h > 0 ? '${h}h ' : ''}${mm > 0 ? '${mm}m' : (h > 0 ? '' : '0m')}'.trim();
@@ -208,7 +243,7 @@ class _ScheduleSheetState extends ConsumerState<_ScheduleSheet> {
   @override
   Widget build(BuildContext context) {
     final students = ref.read(repoProvider).pickableStudents(_studentId);
-    return Padding(
+    return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         Text(widget.existing == null ? 'Add Class' : 'Edit Class',
@@ -235,17 +270,15 @@ class _ScheduleSheetState extends ConsumerState<_ScheduleSheet> {
             items: students.map((s) => DropdownMenuItem(value: s.id, child: Text(s.name))).toList(),
             onChanged: (v) => setState(() { _studentId = v; _applyDefaultTime(); }),
           ),
-        if (widget.existing == null) ...[
-          Gap.s,
-          SegmentedButton<bool>(
-            segments: const [
-              ButtonSegment(value: true, label: Text('Every week'), icon: Icon(Icons.repeat)),
-              ButtonSegment(value: false, label: Text('Specific dates'), icon: Icon(Icons.event)),
-            ],
-            selected: {_weekly},
-            onSelectionChanged: (s) => setState(() => _weekly = s.first),
-          ),
-        ],
+        Gap.s,
+        SegmentedButton<bool>(
+          segments: const [
+            ButtonSegment(value: true, label: Text('Every week'), icon: Icon(Icons.repeat)),
+            ButtonSegment(value: false, label: Text('Specific dates'), icon: Icon(Icons.event)),
+          ],
+          selected: {_weekly},
+          onSelectionChanged: (s) => setState(() => _weekly = s.first),
+        ),
         if (_weekly)
           ListTile(
             contentPadding: EdgeInsets.zero,
@@ -258,48 +291,35 @@ class _ScheduleSheetState extends ConsumerState<_ScheduleSheet> {
               if (d != null) setState(() { _dayDate = d; _day = d.weekday - 1; });
             },
           )
-        else ...[
+        else
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.event_available),
-            title: Text(widget.existing == null ? 'Dates' : 'Date'),
-            subtitle: _dates.isEmpty ? const Text('Tap to pick a date') : null,
-            trailing: (widget.existing != null && _dates.isNotEmpty)
-                ? null
-                : const Icon(Icons.add),
-            onTap: () async {
-              final d = await showDatePicker(
-                  context: context,
-                  initialDate: _dates.isEmpty ? DateTime.now() : _dates.last,
-                  firstDate: DateTime(2020), lastDate: DateTime(2100));
-              if (d == null) return;
-              final day = DateTime(d.year, d.month, d.day);
-              setState(() {
-                if (widget.existing != null) _dates.clear();
-                if (!_dates.contains(day)) _dates.add(day);
-                _dates.sort();
-              });
-            },
+            title: const Text('Dates'),
+            subtitle: Text(_dates.isEmpty
+                ? 'Tap to pick dates'
+                : '${_dates.length} picked · tap to change'),
+            trailing: const Icon(Icons.calendar_month),
+            onTap: _chooseDates,
           ),
-          if (_dates.isNotEmpty)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Wrap(spacing: 6, runSpacing: 4, children: _dates.map((d) => InputChip(
-                    label: Text('${_dayNames[d.weekday - 1].substring(0, 3)}, ${shortDate(d)}'),
-                    onDeleted: () => setState(() => _dates.remove(d)),
-                  )).toList()),
-            ),
-        ],
         ListTile(
           contentPadding: EdgeInsets.zero,
           leading: const Icon(Icons.access_time),
-          title: const Text('Time'),
+          title: Text(_weekly || _dates.length < 2 ? 'Time' : 'Time (all dates)'),
           subtitle: Text(_time.format(context)),
           onTap: () async {
             final t = await showTimePicker(context: context, initialTime: _time);
             if (t != null) setState(() => _time = t);
           },
         ),
+        if (!_weekly && _dates.isNotEmpty) ...[
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Text('Tap a time below to change it for that date only.',
+                style: TextStyle(color: Theme.of(context).hintColor, fontSize: 12)),
+          ),
+          for (final d in _dates) _dateRow(d),
+        ],
         const SizedBox(height: 8),
         Row(children: [
           const Text('Duration', style: TextStyle(fontWeight: FontWeight.w600)),
@@ -326,9 +346,9 @@ class _ScheduleSheetState extends ConsumerState<_ScheduleSheet> {
             }
             final repo = ref.read(repoProvider);
             if (!_isPersonal) {
-              final start = _time.hour * 60 + _time.minute;
-              final days = _weekly ? [_day] : _dates.map((d) => d.weekday - 1).toSet().toList();
-              for (final d in days) {
+              for (final date in _weekly ? <DateTime?>[null] : _dates) {
+                final d = date == null ? _day : date.weekday - 1;
+                final start = _startOf(date);
                 final clash = repo.busyClash(_studentId!, d, start, start + _duration);
                 if (clash == null) continue;
                 final go = await showDialog<bool>(
@@ -348,25 +368,56 @@ class _ScheduleSheetState extends ConsumerState<_ScheduleSheet> {
               }
               if (!context.mounted) return;
             }
-            ScheduleItem build(String id, int day, String onDate) => ScheduleItem(
+            // Someone else already at this time? Say who, before saving.
+            final taken = <String>{}; // a Set: one line per clashing class
+            for (final d in _weekly ? <DateTime?>[null] : _dates) {
+              final start = _startOf(d);
+              for (final c in repo.clashesFor(
+                  day: d == null ? _day : d.weekday - 1,
+                  onDate: d == null ? '' : dateKey(d),
+                  start: start, end: start + _duration,
+                  excludeId: widget.existing?.id)) {
+                final when = c.isDated
+                    ? '${weekdayNames[c.dateOn!.weekday - 1]}, ${fullDate(c.dateOn!)}'
+                    : 'Every ${weekdayNames[c.dayOfWeek]}';
+                taken.add('${repo.scheduleName(c)}\n$when · '
+                    '${minutesToTime(c.startMinutes)} – ${minutesToTime(c.endMinutes)}');
+              }
+            }
+            if (taken.isNotEmpty) {
+              final go = await showDialog<bool>(
+                context: context,
+                builder: (c) => AlertDialog(
+                  title: const Text('Same time as another class'),
+                  scrollable: true,
+                  content: Text('${taken.join('\n\n')}\n\nSave anyway?'),
+                  actions: [
+                    TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Change time')),
+                    FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Save anyway')),
+                  ],
+                ),
+              );
+              if (go != true || !context.mounted) return;
+            }
+            ScheduleItem build(String id, int day, String onDate, int start) => ScheduleItem(
                   id: id,
                   studentId: _isPersonal ? '' : _studentId!,
                   title: _isPersonal ? _title.text.trim() : '',
                   dayOfWeek: day,
-                  startMinutes: _time.hour * 60 + _time.minute, durationMin: _duration,
+                  startMinutes: start, durationMin: _duration,
                   location: widget.existing?.location ?? '',
                   reminderMin: widget.existing?.reminderMin ?? 30,
                   onDate: onDate,
                 );
             if (_weekly) {
-              await repo.saveSchedule(build(widget.existing?.id ?? newId(), _day, ''));
+              await repo.saveSchedule(build(widget.existing?.id ?? newId(), _day, '', _startOf(null)));
             } else {
               // one class per picked date (editing keeps the original item)
               for (var i = 0; i < _dates.length; i++) {
                 final d = _dates[i];
                 await repo.saveSchedule(build(
                     i == 0 && widget.existing != null ? widget.existing!.id : newId(),
-                    d.weekday - 1, dateKey(d)));
+                    d.weekday - 1, dateKey(d), _startOf(d)));
               }
             }
             if (context.mounted) Navigator.pop(context);

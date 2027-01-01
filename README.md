@@ -9,7 +9,7 @@ A premium, **offline-first personal life-management app** for private tutors, un
 [![Flutter](https://img.shields.io/badge/Flutter-3.41-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
 [![Storage](https://img.shields.io/badge/storage-Hive%20(offline)-F5A623)]()
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.4.1-blue.svg)]()
+[![Version](https://img.shields.io/badge/version-1.5.0-blue.svg)]()
 
 </div>
 
@@ -162,6 +162,11 @@ Released under the **MIT License** — see [LICENSE](LICENSE).
 </div>
 
 ## Changelog
+
+### v1.5.0 (2027-01-01)
+- Book many class dates at once from a calendar, with a separate time per date if needed.
+- A warning names who else has a class at the same time; the student page marks overlaps.
+- Scheduled classes can be edited: date, time, duration, student, weekly or specific dates.
 
 ### v1.4.2 (2026-12-25)
 - Security: the Settings screen is not behind the vault, yet it let anyone change or

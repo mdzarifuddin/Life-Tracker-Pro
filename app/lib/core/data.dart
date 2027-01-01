@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import '../models.dart';
+import 'clash.dart';
 import 'theme.dart';
 
 String newId() =>
@@ -309,6 +310,17 @@ class Repo {
         return c != 0 ? c : a.startMinutes.compareTo(b.startMinutes);
       });
   }
+
+  /// Other scheduled classes overlapping this time (see [findClashes]).
+  List<ScheduleItem> clashesFor(
+          {required int day, String onDate = '', required int start, required int end, String? excludeId}) =>
+      findClashes(scheduleList,
+          day: day, onDate: onDate, start: start, end: end,
+          today: dateKey(DateTime.now()), excludeId: excludeId);
+
+  /// Who a class belongs to: the student's name, or the personal event's title.
+  String scheduleName(ScheduleItem it) =>
+      it.isPersonal ? it.title : (student(it.studentId)?.name ?? 'Unknown');
 
   /// Returns ids of schedule items that overlap another on the same day.
   Set<String> get conflictIds {

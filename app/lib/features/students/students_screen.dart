@@ -731,17 +731,39 @@ class _StudentDetailScreenState extends ConsumerState<StudentDetailScreen> {
     if (weekly.isEmpty && dated.isEmpty) {
       return _empty(Icons.event_busy_outlined, 'No classes scheduled.');
     }
-    Widget row(IconData icon, String title, ScheduleItem it) => ListTile(
-          dense: true,
-          contentPadding: EdgeInsets.zero,
-          leading: Icon(icon, color: AppColors.savings, size: 20),
-          title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-          subtitle: Text('${minutesToTime(it.startMinutes)} · ${it.durationMin} min'),
-          onTap: () => openScheduleSheet(context, ref, existing: it),
-          trailing: IconButton(
+    Widget row(IconData icon, String title, ScheduleItem it) {
+      final others = repo
+          .clashesFor(day: it.dayOfWeek, onDate: it.onDate,
+              start: it.startMinutes, end: it.endMinutes, excludeId: it.id)
+          .map(repo.scheduleName)
+          .toSet();
+      return ListTile(
+        dense: true,
+        contentPadding: EdgeInsets.zero,
+        leading: Icon(others.isEmpty ? icon : Icons.warning_amber,
+            color: others.isEmpty ? AppColors.savings : AppColors.expense, size: 20),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+        subtitle: Text.rich(TextSpan(
+          text: '${minutesToTime(it.startMinutes)} · ${it.durationMin} min',
+          children: [
+            if (others.isNotEmpty)
+              TextSpan(text: '\nSame time: ${others.join(', ')}',
+                  style: const TextStyle(color: AppColors.expense, fontWeight: FontWeight.w600)),
+          ],
+        )),
+        onTap: () => openScheduleSheet(context, ref, existing: it),
+        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+          IconButton(
+            tooltip: 'Edit',
+            icon: const Icon(Icons.edit_outlined, size: 20),
+            onPressed: () => openScheduleSheet(context, ref, existing: it)),
+          IconButton(
+            tooltip: 'Delete',
             icon: const Icon(Icons.delete_outline, size: 20),
             onPressed: () => repo.deleteSchedule(it.id)),
-        );
+        ]),
+      );
+    }
     return PadCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       if (weekly.isNotEmpty) ...[
         const Text('Every week', style: TextStyle(fontWeight: FontWeight.w700)),
