@@ -45,7 +45,11 @@ Everything is stored **on your phone**. No account, no server, no internet neede
 - **Mark classes paid** — tick a payment per class date, or say "payment done till 22-Nov-2026" and every class up to that date is marked paid (shown in a different colour). From Log Class, the student page, or while bulk-adding. Stays in the student records, never in Finance.
 - **Tuition history** — one screen with every student, class and payment (Tuition tab → History), and export / import it all as a readable JSON file (by student: class dates, paid flags, payments). Importing twice never duplicates anything.
 - **Busy times** — note when a student can't take classes (School, College, Coaching, Private tutor, Other…). The schedule warns you about a clash before you save a class.
-- **Schedule** — weekly timetable with **conflict detection**, one-off booked classes, absences and routine pictures.
+- **Schedule** — weekly timetable, one-off booked classes, absences and routine pictures.
+  - **Book many dates at once** — tap any number of days on a calendar; one time for all, or a separate time per date.
+  - **Clash warning** — saving a class at a taken time shows who already has it; the student page marks overlaps.
+  - **Edit any time** — change the date, time, duration or student, or switch between weekly and specific dates.
+  - Booking a class does not log it: **Class log** stays separate, so attendance and fees only count classes you log.
 - **Exam tracker** — student-wise exams with countdowns.
 - **Payments** — per-student, per-billing-cycle fee status (Paid / Partial / Due):
   - monthly fee, pro-rated by classes taught, or **pay per class**;
@@ -120,8 +124,8 @@ flutter analyze
 ### Releasing
 ```bash
 # bump `version:` in app/pubspec.yaml, commit, then
-git tag v1.4.1
-git push origin v1.4.1      # CI builds the signed APK and creates the Release
+git tag v1.5.0
+git push origin v1.5.0      # CI builds the signed APK and creates the Release
 ```
 The installed app's updater then offers the new version. Signing secrets must be set in the repository settings (the workflow checks for them).
 
